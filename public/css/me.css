@@ -20,6 +20,7 @@
   position: relative; z-index: 1;
 }
 .big-num.empty { font-size: 20px; color: var(--blue-gray); padding: 14px 0; }
+.big-num.long { font-size: clamp(22px, 6.8vw, 34px); padding: 12px 0; }
 
 /* QR Code 區塊：白底大留白，至少 220px */
 .qr-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -87,3 +88,14 @@
 }
 .opts input:checked + span { border-color: var(--red); background: #fff5f5; font-weight: 700; }
 .opts input:checked + span::before { content: '●'; color: var(--red); margin-right: 8px; }
+
+/* 入住房號：整排 */
+.room-card { text-align: center; padding: 16px 12px; position: relative; overflow: hidden; }
+.room-card::after {
+  content: ''; position: absolute; right: -14px; top: 0; width: 40px; height: 100%;
+  background: var(--blue-light); clip-path: polygon(60% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* 晚宴座位圖 */
+.seat-link { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--blue-light); background: #fff; }
+.seat-link img { width: 100%; height: auto; display: block; }

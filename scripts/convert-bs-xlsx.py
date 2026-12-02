@@ -2,11 +2,11 @@
 
 用法：python3 -I scripts/convert-bs-xlsx.py <名單.xlsx> <輸出.csv>
 
-輸出欄位：姓名,店名,房號,桌次,交通方式,Buffet資格,備註,身分
+輸出欄位：姓名,店名,房號,交通方式,Buffet資格,備註,身分
 - 店家名單：每列一家店，第一位、第二位出席人員各成一列；店名保留原樣（含【TK】【PTK】）
 - BS公司人員：店名填部門（合併儲存格往下補；無部門者用分組名 BSFC / BSSC），
   備註填「分組｜職稱」，身分填「公司人員」（不填問卷、不領贈品）
-- 房號、桌次留空；Buffet資格留空（= 有）；公司人員交通方式留空
+- 房號留空（另用 scripts/merge-rooms.py 從總表合併）；Buffet資格留空（= 有）；公司人員交通方式留空
 """
 import csv
 import re
@@ -49,7 +49,7 @@ def dealers(ws, warn):
             if len(name) == 1:
                 note = '姓名僅一字，待確認'
                 warn.append(f'店家名單第 {n} 列（{store}）姓名只有「{name}」，請確認全名')
-            out.append([name, store, '', '', transport, '', note, ''])
+            out.append([name, store, '', transport, '', note, ''])
     return out
 
 
@@ -75,7 +75,7 @@ def staff(ws, warn):
         if not name:
             continue
         store = dept or group
-        out.append([name, store, '', '', '', '', f'{group}｜{title}' if title else group, '公司人員'])
+        out.append([name, store, '', '', '', f'{group}｜{title}' if title else group, '公司人員'])
     return out
 
 
@@ -104,12 +104,12 @@ def main(src, dst):
 
     with open(dst, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f, lineterminator='\r\n')
-        w.writerow(['姓名', '店名', '房號', '桌次', '交通方式', 'Buffet資格', '備註', '身分'])
+        w.writerow(['姓名', '店名', '房號', '交通方式', 'Buffet資格', '備註', '身分'])
         w.writerows(rows)
 
-    n_staff = sum(1 for r in rows if r[7])
-    print(f'輸出 {len(rows)} 人：店家 {len(rows) - n_staff} 人（{len({r[1] for r in rows if not r[7]})} 家店）、公司人員 {n_staff} 人')
-    print('交通方式：', dict(Counter(r[4] or '（空白）' for r in rows)))
+    n_staff = sum(1 for r in rows if r[6])
+    print(f'輸出 {len(rows)} 人：店家 {len(rows) - n_staff} 人（{len({r[1] for r in rows if not r[6]})} 家店）、公司人員 {n_staff} 人')
+    print('交通方式：', dict(Counter(r[3] or '（空白）' for r in rows)))
     for x in warn:
         print('⚠', x)
 

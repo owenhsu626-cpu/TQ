@@ -18,13 +18,13 @@ export async function redeemMeal(db, where, by) {
     .run();
   const row = await db
     .prepare(
-      `SELECT a.id, a.name, s.name AS store, a.room, a.table_no, a.checked_in_at, a.meal_redeemed_at, a.buffet_eligible, a.transport
+      `SELECT a.id, a.name, s.name AS store, a.room, a.checked_in_at, a.meal_redeemed_at, a.buffet_eligible, a.transport
        FROM attendees a JOIN stores s ON s.id = a.store_id WHERE a.${col} = ?1`
     )
     .bind(val)
     .first();
   if (!row) return { status: 'not_found' };
-  const info = { id: row.id, name: row.name, store: row.store, room: row.room, table_no: row.table_no, transport: row.transport };
+  const info = { id: row.id, name: row.name, store: row.store, room: row.room, transport: row.transport };
   if (res.meta.changes > 0) return { status: 'redeemed', at: now, ...info };
   if (!row.buffet_eligible) return { status: 'not_eligible', ...info };
   if (!row.checked_in_at) return { status: 'not_checked_in', ...info };

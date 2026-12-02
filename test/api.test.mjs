@@ -195,6 +195,24 @@ test('公司人員：照常報到與 Buffet，但沒有問卷與贈品，也不�
   assert.equal(p.is_staff, 1);
 });
 
+test('晚宴座位圖：上傳後完成頁可取得，刪除後消失；舊格式桌次欄會被忽略', async () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+  assert.equal((await admin('seating-chart', { mime: 'text/html', data: png }, 'PUT')).status, 400);
+  const up = await admin('seating-chart', { mime: 'image/png', data: png }, 'PUT');
+  assert.equal(up.ok, true);
+  const t = await checkinByName('李承恩');
+  const me = await call('/api/me?t=' + encodeURIComponent(t));
+  assert.ok(me.seating_chart);
+  assert.equal(me.attendee.table_no, undefined);
+  const img = await fetch(BASE + '/api/seating-chart');
+  assert.equal(img.headers.get('content-type'), 'image/png');
+  assert.equal((await img.arrayBuffer()).byteLength, 70);
+  await admin('seating-chart', null, 'DELETE');
+  assert.equal((await fetch(BASE + '/api/seating-chart')).status, 404);
+  const old = await admin('import', { csv: '姓名,店名,房號,桌次,交通方式,Buffet資格,備註\n王一,新店,101,9,1 號車,有,\n', dryRun: true });
+  assert.equal(old.count, 1);
+});
+
 test('無效 QR、無效 token、未登入', async () => {
   assert.equal((await admin('scan', { code: 'hello' })).status, 'invalid');
   assert.equal((await admin('scan', { code: 'M:xxxxxxxxxxxxxxxxxxxx' })).status, 'not_found');
@@ -208,15 +226,15 @@ test('無效 QR、無效 token、未登入', async () => {
 test('CSV 匯入檢查（交通方式、Buffet資格）', async () => {
   const bad = await admin('import', { csv: '姓名,店名\n王一,\n', dryRun: true });
   assert.equal(bad.status, 400);
-  const badBuffet = await admin('import', { csv: '姓名,店名,房號,桌次,交通方式,Buffet資格,備註\n王一,新店,101,9,1 號車,也許,\n', dryRun: true });
+  const badBuffet = await admin('import', { csv: '姓名,店名,房號,交通方式,Buffet資格,備註\n王一,新店,101,1 號車,也許,\n', dryRun: true });
   assert.equal(badBuffet.status, 400);
   assert.match(badBuffet.errors[0], /Buffet資格/);
   const ok = await admin('import', {
-    csv: '\uFEFF姓名,店名,房號,桌次,交通方式,Buffet資格,備註\n王一,"新店, 測試",101,9,1 號車,有,\n王二,新店,102,9,自行開車前往,,\n王三,新店,103,9,2 號車,無,素食\n',
+    csv: '\uFEFF姓名,店名,房號,交通方式,Buffet資格,備註\n王一,"新店, 測試",101,1 號車,有,\n王二,新店,102,自行開車前往,,\n王三,新店,103,2 號車,無,素食\n',
     dryRun: true,
   });
   assert.equal(ok.count, 3);
-  const noHeader = await admin('import', { csv: '王四,新店,104,9,3 號車,無,\n', dryRun: true });
+  const noHeader = await admin('import', { csv: '王四,新店,104,3 號車,無,\n', dryRun: true });
   const badRole = await admin('import', { csv: '姓名,店名,身分\n王五,新店,老闆\n', dryRun: true });
   assert.equal(badRole.status, 400);
   const mixed = await admin('import', { csv: '姓名,店名,身分\n王五,新店,公司人員\n王六,新店,\n', dryRun: true });

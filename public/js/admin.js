@@ -115,6 +115,7 @@
   function renderAll() {
     if (!D) return;
     renderStats();
+    renderSeatChart();
     if (tab === 'people') renderPeople();
     if (tab === 'stores') renderStores();
   }
@@ -146,11 +147,11 @@
     if (tab === 'overview') {
       const recent = D.attendees.filter((a) => a.checked_in_at).sort((a, b) => (a.checked_in_at < b.checked_in_at ? 1 : -1)).slice(0, 12);
       $('recent').innerHTML = recent.length
-        ? `<table class="tbl"><thead><tr><th>時間</th><th>姓名</th><th>店名</th><th>房號</th><th>桌次</th><th>交通</th><th>方式</th></tr></thead><tbody>` +
+        ? `<table class="tbl"><thead><tr><th>時間</th><th>姓名</th><th>店名</th><th>房號</th><th>交通</th><th>方式</th></tr></thead><tbody>` +
           recent
             .map(
               (a) => `<tr><td class="c-status num">${esc(hm(a.checked_in_at))}</td><td class="c-name">${esc(a.name)}</td>
-              <td class="c-wide">${esc(a.store)}</td><td data-l="房號">${esc(a.room)}</td><td data-l="桌次">${esc(a.table_no)}</td>
+              <td class="c-wide">${esc(a.store)}</td><td data-l="房號">${esc(a.room)}</td>
               <td data-l="交通">${esc(a.transport || '')}</td><td data-l="方式">${METHOD[a.checkin_method] || ''}</td></tr>`
             )
             .join('') +
@@ -158,12 +159,6 @@
         : '<p class="muted">尚無人報到</p>';
     }
     fillSelect($('fStore'), [...new Set(D.attendees.map((a) => a.store))], '全部店家');
-    fillSelect(
-      $('fTable'),
-      [...new Set(D.attendees.map((a) => a.table_no).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'zh-TW', { numeric: true })),
-      '全部桌次',
-      (v) => v + ' 桌'
-    );
     fillSelect(
       $('fTransport'),
       [...new Set(D.attendees.map((a) => a.transport).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'zh-TW', { numeric: true })),
@@ -189,7 +184,7 @@
     limit = 200;
     renderPeople();
   });
-  ['q', 'fStore', 'fTable', 'fTransport'].forEach((id) =>
+  ['q', 'fStore', 'fTransport'].forEach((id) =>
     $(id).addEventListener('input', () => {
       limit = 200;
       renderPeople();
@@ -200,13 +195,11 @@
     if (!D) return;
     const q = $('q').value.trim().toLowerCase();
     const st = $('fStore').value;
-    const tb = $('fTable').value;
     const tr = $('fTransport').value;
     let list = D.attendees.filter((a) => {
       if (filter === 'absent' && a.checked_in_at) return false;
       if (filter === 'present' && !a.checked_in_at) return false;
       if (st && a.store !== st) return false;
-      if (tb && String(a.table_no) !== tb) return false;
       if (tr && a.transport !== tr) return false;
       if (q && !`${a.name} ${a.store} ${a.room} ${a.transport || ''}`.toLowerCase().includes(q)) return false;
       return true;
@@ -215,11 +208,11 @@
     const total = list.length;
     list = list.slice(0, limit);
     if (!total) {
-      $('peopleList').innerHTML = `<div class="empty">${filter === 'absent' && !q && !st && !tb && !tr ? '全部都已報到 🎉' : '沒有符合的資料'}</div>`;
+      $('peopleList').innerHTML = `<div class="empty">${filter === 'absent' && !q && !st && !tr ? '全部都已報到 🎉' : '沒有符合的資料'}</div>`;
       return;
     }
     $('peopleList').innerHTML =
-      `<table class="tbl"><thead><tr><th>姓名</th><th>狀態</th><th>店名</th><th>房號</th><th>桌次</th><th>交通</th><th>Buffet</th><th>備註</th><th class="acts">操作</th></tr></thead><tbody>` +
+      `<table class="tbl"><thead><tr><th>姓名</th><th>狀態</th><th>店名</th><th>房號</th><th>交通</th><th>Buffet</th><th>備註</th><th class="acts">操作</th></tr></thead><tbody>` +
       list.map(personRow).join('') +
       `</tbody></table>` +
       (total > limit ? `<div class="more"><button class="btn ghost small" type="button" data-more>顯示更多（共 ${total} 筆）</button></div>` : '');
@@ -248,7 +241,6 @@
       <td class="c-status">${status}</td>
       <td class="c-wide" data-l="店名">${esc(a.store)}${a.is_staff ? ' <span class="pill no">公司人員</span>' : ''}</td>
       <td class="num" data-l="房號">${esc(a.room || '—')}</td>
-      <td class="num" data-l="桌次">${esc(a.table_no || '—')}</td>
       <td data-l="交通">${esc(a.transport || '—')}</td>
       <td data-l="Buffet">${meal}</td>
       <td class="c-wide" ${a.note ? 'data-l="備註"' : ''}>${esc(a.note || '')}</td>
@@ -407,7 +399,7 @@
       const who = r.kind === 'meal' ? `${r.name || ''}｜${r.store || ''}` : r.store || '';
       if (r.status === 'invalid') showResult('bad', '無法辨識的 QR Code', '', '請確認是本活動的 Buffet 兌換券或贈品 QR Code');
       else if (r.status === 'redeemed')
-        showResult('ok', `${kind}兌換成功`, who, r.kind === 'gift' ? `剩餘贈品 ${r.remaining} 份` : `桌次 ${r.table_no || '—'}・房號 ${r.room || '—'}`);
+        showResult('ok', `${kind}兌換成功`, who, r.kind === 'gift' ? `剩餘贈品 ${r.remaining} 份` : `房號 ${r.room || '—'}`);
       else if (r.status === 'already') showResult('warn', `${kind}已於 ${hm(r.at)} 兌換`, who, '請勿重複發放');
       else showResult('bad', redeemText(r), who, kind);
       log(`${new Date().toLocaleTimeString('zh-TW', { hour12: false })} ${kind} ${who} — ${r.status === 'redeemed' ? '成功' : redeemText(r)}`);
@@ -535,6 +527,79 @@
     ctx.fillRect(0, 0, c.width, c.height);
     drawQr(ctx, qr, margin, margin, size);
     download(c, 'buffet-entry-qrcode.png');
+  });
+
+  // ---------- 晚宴座位圖 ----------
+  function renderSeatChart() {
+    const c = D && D.seating_chart;
+    $('scDelete').hidden = !c;
+    $('scInfo').textContent = c ? `目前圖片：${mdhm(c.updated_at)} 上傳，${Math.round(c.bytes / 1024)} KB` : '尚未上傳，完成頁不會顯示座位圖。';
+    const src = c ? '/api/seating-chart?v=' + encodeURIComponent(c.updated_at) : '';
+    if ($('scPreview').getAttribute('src') !== src) {
+      if (src) $('scPreview').src = src;
+      else $('scPreview').removeAttribute('src');
+    }
+    $('scPreview').hidden = !c;
+  }
+
+  /** 瀏覽器端壓縮：長邊最多 2400px 的 JPEG，超過 1.8MB 再降畫質／尺寸 */
+  async function compressImage(file) {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => rej(new Error('無法讀取這張圖片，請改用 JPG 或 PNG'));
+      i.src = url;
+    });
+    URL.revokeObjectURL(url);
+    let max = 2400;
+    for (const quality of [0.88, 0.8, 0.72, 0.65, 0.6]) {
+      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(img.naturalHeight * scale);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', quality));
+      if (blob.size <= 1_800_000) return blob;
+      max = Math.round(max * 0.85);
+    }
+    throw new Error('圖片太大，請縮小後再上傳');
+  }
+
+  $('scFile').addEventListener('change', async () => {
+    const f = $('scFile').files[0];
+    if (!f) return;
+    $('scUpload').disabled = true;
+    $('scInfo').textContent = '處理中…';
+    try {
+      const blob = await compressImage(f);
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      await guard(() => api('/api/admin/seating-chart', { method: 'PUT', body: { mime: 'image/jpeg', data: btoa(bin) } }));
+      toast('座位圖已更新');
+      lastRaw = '';
+      await refresh();
+    } catch (e) {
+      if (e.status !== 401) toast(e.message, true);
+      renderSeatChart();
+    } finally {
+      $('scFile').value = '';
+      $('scUpload').disabled = false;
+    }
+  });
+  $('scUpload').addEventListener('click', () => $('scFile').click());
+  $('scDelete').addEventListener('click', async () => {
+    if (!confirm('刪除晚宴座位圖？刪除後完成頁不再顯示。')) return;
+    try {
+      await guard(() => api('/api/admin/seating-chart', { method: 'DELETE' }));
+      toast('已刪除');
+      lastRaw = '';
+      refresh();
+    } catch {}
   });
 
   // ---------- 設定 ----------

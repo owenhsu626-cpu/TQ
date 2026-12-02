@@ -38,22 +38,25 @@
         </div>
       </section>
 
-      <!-- 房號 / 桌次 -->
-      <div class="big-pair">
-        <section class="card big">
-          <p class="big-label">入住房號</p>
-          <p class="big-num" id="aRoom"></p>
-        </section>
-        <section class="card big">
-          <p class="big-label">晚宴桌次</p>
-          <p class="big-num" id="aTable"></p>
-        </section>
-      </div>
+      <!-- 房號 -->
+      <section class="card big room-card">
+        <p class="big-label">入住房號</p>
+        <p class="big-num" id="aRoom"></p>
+      </section>
 
       <!-- 交通方式 -->
       <section class="card transport">
         <p class="big-label">交通方式</p>
         <p class="transport-val" id="aTransport"></p>
+      </section>
+
+      <!-- 晚宴座位圖（後台上傳後才顯示） -->
+      <section class="card" id="seatCard" hidden>
+        <h2 class="card-title">晚宴座位圖</h2>
+        <a id="seatLink" class="seat-link" href="#" target="_blank" rel="noopener">
+          <img id="seatImg" alt="晚宴座位圖" loading="lazy">
+        </a>
+        <p class="muted small center" style="margin:8px 0 0">點圖片可放大查看</p>
       </section>
 
       <!-- 注意事項 -->

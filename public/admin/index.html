@@ -66,7 +66,6 @@
           </div>
           <input class="input" id="q" type="search" placeholder="搜尋姓名、店名、房號、車號" aria-label="搜尋">
           <select class="input" id="fStore" aria-label="依店名篩選"><option value="">全部店家</option></select>
-          <select class="input" id="fTable" aria-label="依桌次篩選"><option value="">全部桌次</option></select>
           <select class="input" id="fTransport" aria-label="依交通方式篩選"><option value="">全部交通方式</option></select>
         </div>
         <div id="peopleList"></div>
@@ -108,11 +107,11 @@
       <section class="tab" id="tab-data" hidden>
         <div class="card">
           <h2 class="card-title">匯入名單 CSV</h2>
-          <p class="muted small" style="margin-top:0">格式：<code>姓名,店名,房號,桌次,交通方式,Buffet資格,備註</code>（第一列為表頭）。交通方式例如「1 號車」「自行開車前往」；Buffet資格填「有」或「無」，空白視為「有」；備註選填。可加第 8 欄「身分」：填「公司人員」者以部門為店名、不填問卷、不領贈品。支援 UTF-8 與 Excel 預設的 Big5 編碼。</p>
+          <p class="muted small" style="margin-top:0">格式：<code>姓名,店名,房號,交通方式,Buffet資格,備註</code>（第一列為表頭；舊檔若有「桌次」欄會自動忽略）。交通方式例如「1 號車」「自行開車前往」；Buffet資格填「有」或「無」，空白視為「有」；備註選填。可加第 7 欄「身分」：填「公司人員」者以部門為店名、不填問卷、不領贈品。支援 UTF-8 與 Excel 預設的 Big5 編碼。</p>
           <input class="input" type="file" id="csvFile" accept=".csv,text/csv">
           <fieldset class="radios">
             <legend class="sr-only">匯入方式</legend>
-            <label><input type="radio" name="mode" value="merge" checked> 新增／更新（同店同名更新房號、桌次、交通方式、Buffet資格、備註，保留報到紀錄）</label>
+            <label><input type="radio" name="mode" value="merge" checked> 新增／更新（同店同名更新房號、交通方式、Buffet資格、備註，保留報到紀錄）</label>
             <label><input type="radio" name="mode" value="replace"> 清空後匯入（刪除所有名單、報到、問卷、兌換紀錄）</label>
           </fieldset>
           <div class="alert" id="importInfo" hidden></div>
@@ -160,6 +159,17 @@
               <label class="field"><span>問卷結束</span><input class="input" type="datetime-local" name="survey_close_at"></label>
             </div>
             <p class="muted small" style="margin:0">留空 = 不限制（報到預設為立即開放）。</p>
+          </div>
+          <div class="card">
+            <h2 class="card-title">晚宴座位圖</h2>
+            <p class="muted small" style="margin-top:0">上傳一張座位圖（JPG／PNG），所有人的報到完成頁都會顯示，可點開放大。圖片會自動壓縮；重新上傳即取代舊圖。</p>
+            <img id="scPreview" class="sc-preview" alt="目前的晚宴座位圖" hidden>
+            <p class="small" id="scInfo"></p>
+            <input type="file" id="scFile" accept="image/jpeg,image/png,image/webp" hidden>
+            <div class="btn-row">
+              <button class="btn" type="button" id="scUpload">上傳座位圖</button>
+              <button class="btn ghost" type="button" id="scDelete" hidden>刪除</button>
+            </div>
           </div>
           <div class="card">
             <h2 class="card-title">兌換</h2>

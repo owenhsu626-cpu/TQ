@@ -29,6 +29,7 @@ export async function handlePublic(request, env, path) {
   if (path === '/api/survey/cancel' && method === 'POST') return surveyCancel(db, await readJson(request));
   if (path === '/api/survey/submit' && method === 'POST') return surveySubmit(db, await readJson(request));
   if (path === '/api/redeem/manual' && method === 'POST') return manualRedeem(db, await readJson(request));
+  if (path === '/api/seating-chart' && (method === 'GET' || method === 'HEAD')) return seatingChart(db, request);
   throw new HttpError(404, '找不到此功能');
 }
 
@@ -157,11 +158,12 @@ async function me(db, token) {
       name: a.name,
       store: a.store,
       room: a.room,
-      table_no: a.table_no,
       transport: a.transport,
       checked_in_at: a.checked_in_at,
     },
     notice: s.notice_text,
+    // 晚宴座位圖：有上傳才回傳版本（用於圖片網址快取）
+    seating_chart: (await db.prepare("SELECT updated_at FROM files WHERE key = 'seating_chart'").first())?.updated_at || null,
     // Buffet 兌換券：無資格時不提供 QR Code
     buffet: a.buffet_eligible
       ? { eligible: true, code: 'M:' + a.token, redeemed_at: a.meal_redeemed_at }
@@ -302,4 +304,14 @@ async function manualRedeem(db, body) {
   if (body.confirm !== true) throw new HttpError(400, '請由工作人員確認兌換');
   const r = kind === 'meal' ? await redeemMeal(db, { id: a.id }, 'manual') : await redeemGift(db, { id: a.store_id }, 'manual');
   return json({ ok: r.status === 'redeemed', ...r });
+}
+
+/** 晚宴座位圖（公開，所有人相同） */
+async function seatingChart(db, request) {
+  const f = await db.prepare("SELECT mime, data, updated_at FROM files WHERE key = 'seating_chart'").first();
+  if (!f) throw new HttpError(404, '尚未上傳座位圖');
+  const etag = '"' + f.updated_at + '"';
+  const headers = { 'content-type': f.mime, etag, 'cache-control': 'public, max-age=60' };
+  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
+  return new Response(request.method === 'HEAD' ? null : new Uint8Array(f.data), { headers });
 }

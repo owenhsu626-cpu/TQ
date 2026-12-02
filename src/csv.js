@@ -41,9 +41,6 @@ const HEADER_MAP = {
   store: 'store',
   房號: 'room',
   room: 'room',
-  桌次: 'table_no',
-  table: 'table_no',
-  table_no: 'table_no',
   交通方式: 'transport',
   交通: 'transport',
   transport: 'transport',
@@ -79,16 +76,17 @@ export function parseBuffet(v) {
 }
 
 /**
- * 解析名單 CSV：姓名,店名,房號,桌次,交通方式,Buffet資格,備註[,身分]
+ * 解析名單 CSV：姓名,店名,房號,交通方式,Buffet資格,備註[,身分]
+ * （桌次欄已取消，改為後台上傳晚宴座位圖；舊檔若有「桌次」欄會被忽略）
  * 身分（選填欄）：「公司人員」= 不填問卷、不領贈品；空白 = 一般店家。
  * 有表頭時依表頭欄名對應，否則依欄位順序。Buffet資格空白視為「有」。
- * 回傳 { rows: [{name, store, room, table_no, transport, buffet, note, staff}], errors: [string] }
+ * 回傳 { rows: [{name, store, room, transport, buffet, note, staff}], errors: [string] }
  */
 export function parseAttendeeCsv(text) {
   const raw = parseCsv(text);
   const errors = [];
   if (!raw.length) return { rows: [], errors: ['檔案沒有資料'] };
-  let cols = ['name', 'store', 'room', 'table_no', 'transport', 'buffet', 'note'];
+  let cols = ['name', 'store', 'room', 'transport', 'buffet', 'note', 'role'];
   let start = 0;
   const head = raw[0].map((c) => c.trim().toLowerCase());
   if (head.some((h) => HEADER_MAP[h] === 'name')) {
@@ -128,7 +126,6 @@ export function parseAttendeeCsv(text) {
       name: r.name,
       store: r.store,
       room: r.room || '',
-      table_no: r.table_no || '',
       transport: r.transport || '',
       buffet,
       note: r.note || '',

@@ -85,6 +85,11 @@ export async function handleAdmin(request, env, path) {
   if (path === '/api/admin/export' && method === 'GET') return exportCsv(db, new URL(request.url).searchParams.get('type'));
   if (path === '/api/admin/reset' && method === 'POST') return resetRecords(db, env, await readJson(request));
   if (path === '/api/admin/survey-unlock' && method === 'POST') return surveyUnlock(db, await readJson(request));
+  if (path === '/api/admin/seating-chart' && method === 'PUT') return saveSeatingChart(db, await readJson(request));
+  if (path === '/api/admin/seating-chart' && method === 'DELETE') {
+    await db.prepare("DELETE FROM files WHERE key = 'seating_chart'").run();
+    return json({ ok: true });
+  }
   throw new HttpError(404, '找不到此功能');
 }
 
@@ -94,7 +99,7 @@ async function dashboard(db, env) {
   const [att, stores, gift] = await Promise.all([
     db
       .prepare(
-        `SELECT a.id, a.name, a.store_id, s.name AS store, s.is_staff, a.room, a.table_no, a.transport, a.buffet_eligible, a.note,
+        `SELECT a.id, a.name, a.store_id, s.name AS store, s.is_staff, a.room, a.transport, a.buffet_eligible, a.note,
                 a.checked_in_at, a.checkin_method, a.meal_redeemed_at, a.meal_redeemed_by
          FROM attendees a JOIN stores s ON s.id = a.store_id ORDER BY s.name, a.name`
       )
@@ -122,9 +127,11 @@ async function dashboard(db, env) {
     ...s,
     lock_name: s.survey_lock_until && s.survey_lock_until > now && !s.survey_at ? s.lock_name : null,
   }));
+  const chart = await db.prepare("SELECT updated_at, length(data) AS bytes FROM files WHERE key = 'seating_chart'").first();
   return json({
     ok: true,
     env: env.ENV_NAME || 'dev',
+    seating_chart: chart || null,
     now,
     totals: {
       attendees: a.length,
@@ -209,6 +216,34 @@ async function staffRedeem(db, body) {
     return json({ ok: r.status === 'redeemed', kind: 'gift', ...r });
   }
   throw new HttpError(400, '項目錯誤');
+}
+
+// ---------- 晚宴座位圖 ----------
+
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_BYTES = 1_900_000; // D1 單筆上限約 2MB；前端上傳前會先壓縮
+
+/** body: { mime, data（base64） } */
+async function saveSeatingChart(db, body) {
+  const mime = String(body.mime || '');
+  if (!IMAGE_TYPES.has(mime)) throw new HttpError(400, '只接受 JPG、PNG、WebP 圖片');
+  let bin;
+  try {
+    bin = Uint8Array.from(atob(String(body.data || '')), (c) => c.charCodeAt(0));
+  } catch {
+    throw new HttpError(400, '圖片資料格式錯誤');
+  }
+  if (!bin.length) throw new HttpError(400, '圖片是空的');
+  if (bin.length > MAX_IMAGE_BYTES) throw new HttpError(413, '圖片太大（上限約 1.9MB），請縮小後再上傳');
+  const now = nowTw();
+  await db
+    .prepare(
+      `INSERT INTO files (key, mime, data, updated_at) VALUES ('seating_chart', ?1, ?2, ?3)
+       ON CONFLICT(key) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`
+    )
+    .bind(mime, bin, now)
+    .run();
+  return json({ ok: true, updated_at: now, bytes: bin.length });
 }
 
 // ---------- 設定 ----------
@@ -310,12 +345,12 @@ async function importCsv(db, env, body) {
     stmts.push(
       db
         .prepare(
-          `INSERT INTO attendees (name, store_id, room, table_no, transport, buffet_eligible, note, token)
-           VALUES (?1, (SELECT id FROM stores WHERE name = ?2), ?3, ?4, ?5, ?6, ?7, ?8)
-           ON CONFLICT(name, store_id) DO UPDATE SET room = excluded.room, table_no = excluded.table_no,
+          `INSERT INTO attendees (name, store_id, room, transport, buffet_eligible, note, token)
+           VALUES (?1, (SELECT id FROM stores WHERE name = ?2), ?3, ?4, ?5, ?6, ?7)
+           ON CONFLICT(name, store_id) DO UPDATE SET room = excluded.room,
              transport = excluded.transport, buffet_eligible = excluded.buffet_eligible, note = excluded.note`
         )
-        .bind(normName(r.name), r.store, r.room, r.table_no, r.transport, r.buffet, r.note, randomToken())
+        .bind(normName(r.name), r.store, r.room, r.transport, r.buffet, r.note, randomToken())
     );
   }
   for (let i = 0; i < stmts.length; i += 100) await db.batch(stmts.slice(i, i + 100));
@@ -337,12 +372,11 @@ async function exportCsv(db, type) {
       .all();
     name = `報到紀錄_${stamp}.csv`;
     csv = toCsv(
-      ['姓名', '店名', '房號', '桌次', '交通方式', 'Buffet資格', '備註', '身分', '報到時間', '報到方式', '住宿規範同意時間', 'Buffet兌換時間', 'Buffet兌換方式'],
+      ['姓名', '店名', '房號', '交通方式', 'Buffet資格', '備註', '身分', '報到時間', '報到方式', '住宿規範同意時間', 'Buffet兌換時間', 'Buffet兌換方式'],
       results.map((r) => [
         r.name,
         r.store,
         r.room,
-        r.table_no,
         r.transport,
         r.buffet_eligible ? '有' : '無',
         r.note,

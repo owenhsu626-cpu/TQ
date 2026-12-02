@@ -1,4 +1,4 @@
-// 報到完成頁：房號、桌次、交通方式、注意事項、Buffet 兌換券、問卷、贈品 QR
+// 報到完成頁：房號、交通方式、晚宴座位圖、注意事項、Buffet 兌換券、問卷、贈品 QR
 (function () {
   const { api, esc, md, hm, mdhm, toast, tokenStore, CHECK_ICON } = window.BS;
   const { qrBlock, redeemedBlock, noticeBlock } = window.BS.coupon;
@@ -35,11 +35,23 @@
     $('aName').textContent = d.attendee.name;
     $('aStore').textContent = d.attendee.store;
     $('aTime').textContent = mdhm(d.attendee.checked_in_at);
-    for (const [id, v] of [['aRoom', d.attendee.room], ['aTable', d.attendee.table_no], ['aTransport', d.attendee.transport]]) {
+    for (const [id, v] of [['aRoom', d.attendee.room], ['aTransport', d.attendee.transport]]) {
       $(id).textContent = v || '請洽櫃檯';
       $(id).classList.toggle('empty', !v);
+      // 「1521、2115」「不住宿」等較長內容改用小一號字
+      $(id).classList.toggle('long', !!v && String(v).length > 4);
     }
     setHtml($('notice'), md(d.notice));
+
+    // 晚宴座位圖
+    $('seatCard').hidden = !d.seating_chart;
+    if (d.seating_chart) {
+      const src = '/api/seating-chart?v=' + encodeURIComponent(d.seating_chart);
+      if ($('seatImg').getAttribute('src') !== src) {
+        $('seatImg').src = src;
+        $('seatLink').href = src;
+      }
+    }
 
     // Buffet 兌換券
     const bf = d.buffet;
