@@ -15,8 +15,8 @@
 - **Cloudflare Workers**：同一個 Worker 提供前端頁面（靜態資源）與 `/api/*`
 - **Cloudflare D1**：資料庫
 - **兩個環境，資料完全分開**：
-  - `test`：測試站，`test-checkin.<網域>`，D1 `checkin-test`
-  - `production`：正式站，`checkin.<網域>`，D1 `checkin-prod`
+  - `test`：測試站，`test-checkin.bcb.com.tw`，D1 `checkin-test`
+  - `production`：正式站，`bschk.bcb.com.tw`（客戶指定，非 `checkin.<網域>`），D1 `checkin-prod`
   - 用 `wrangler.toml` 的 `[env.test]` / `[env.production]` 設定；網域由 Owen 提供
 - 前端不要求框架，原生 HTML/CSS/JS 或輕量框架都可以，重點是在手機上載入快
 - QR Code 產生：前端用輕量函式庫（例如 `qrcode`）產生；後台掃碼用相機（例如 `html5-qrcode`）

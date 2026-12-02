@@ -30,11 +30,10 @@ migrations_dir = "migrations"
 [env.production]
 name = "bridgestone-checkin"
 vars = { ENV_NAME = "production" }
-# 正式站發佈時取消註解：
-# routes = [{ pattern = "checkin.bcb.com.tw", custom_domain = true }]
+routes = [{ pattern = "bschk.bcb.com.tw", custom_domain = true }]
 
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "checkin-prod"
-database_id = "00000000-0000-0000-0000-000000000002" # 以 `wrangler d1 create checkin-prod` 取得後替換
+database_id = "a36fef10-e58a-4c12-b4b1-4f239f33af71"
 migrations_dir = "migrations"

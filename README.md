@@ -3,6 +3,8 @@
 Cloudflare Workers + D1。一個 Worker 同時提供前端頁面（`public/`）與 `/api/*`。
 `public/` 在 `wrangler dev` / `wrangler deploy` 前會自動打包進 Worker（`scripts/build-assets.mjs` → `src/static-assets.gen.js`），不需手動建置。
 
+**正式站：** https://bschk.bcb.com.tw （後台 `/admin/`；D1 `checkin-prod`，APAC）
+
 **測試站：** https://test-checkin.bcb.com.tw （後台 `/admin/`；D1 `checkin-test`，APAC；備用網址 https://bridgestone-checkin-test.owenhsu626.workers.dev）
 需求見 `docs/SPEC.md`，視覺見 `docs/DESIGN.md`。
 
@@ -29,12 +31,10 @@ npm test                   # 另開終端機；API 與並發測試（會清空�
 ```bash
 npx wrangler login
 # 測試站 D1 已建立（checkin-test）
-npx wrangler d1 create checkin-prod --location apac   # 把 database_id 填入 wrangler.toml [env.production]
-npx wrangler secret put ADMIN_PASSWORD --env production
-npm run db:migrate:prod
+# 正式站 D1（checkin-prod）、後台密碼、資料表皆已建立
 ```
 
-網域：測試站 `test-checkin.bcb.com.tw` 已綁定；正式站發佈時取消 `wrangler.toml` 中 `checkin.bcb.com.tw` 的 `routes` 註解。
+網域：測試站 `test-checkin.bcb.com.tw`、正式站 `bschk.bcb.com.tw`（2026-12-02 首次部署）。
 
 ## 發佈流程
 
