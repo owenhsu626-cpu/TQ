@@ -67,6 +67,7 @@
           <input class="input" id="q" type="search" placeholder="搜尋姓名、店名、房號、車號" aria-label="搜尋">
           <select class="input" id="fStore" aria-label="依店名篩選"><option value="">全部店家</option></select>
           <select class="input" id="fTransport" aria-label="依交通方式篩選"><option value="">全部交通方式</option></select>
+          <button class="btn small" type="button" id="addPerson">＋ 新增參加者</button>
         </div>
         <div id="peopleList"></div>
       </section>
@@ -199,6 +200,33 @@
       </section>
     </main>
   </div>
+
+  <!-- 新增／編輯參加者 -->
+  <div class="modal" id="editModal" hidden role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <form class="card edit-card" id="editForm" novalidate autocomplete="off">
+      <h2 class="card-title" id="editTitle">編輯參加者</h2>
+      <div class="grid2">
+        <label class="field"><span>姓名 *</span><input class="input" name="name" maxlength="50" required></label>
+        <label class="field"><span>店名 *</span><input class="input" name="store" maxlength="100" list="dlStores" required></label>
+        <label class="field"><span>房號</span><input class="input" name="room" maxlength="50" placeholder="例如 1106、不住宿"></label>
+        <label class="field"><span>交通方式</span><input class="input" name="transport" maxlength="50" list="dlTransport" placeholder="例如 北一車、自行開車前往"></label>
+        <label class="field"><span>Buffet 資格</span>
+          <select class="input" name="buffet_eligible"><option value="1">有</option><option value="0">無</option></select></label>
+        <label class="field"><span>身分</span>
+          <select class="input" name="staff"><option value="0">一般店家</option><option value="1">公司人員</option></select></label>
+      </div>
+      <label class="field"><span>備註</span><input class="input" name="note" maxlength="200"></label>
+      <p class="muted small" id="editHint" style="margin:0 0 10px"></p>
+      <div class="alert error" id="editErr" role="alert" hidden></div>
+      <div class="btn-row">
+        <button class="btn" type="submit" id="editSave">儲存</button>
+        <button class="btn ghost" type="button" id="editCancel">取消</button>
+        <button class="btn ghost danger" type="button" id="editDelete" hidden>刪除此人</button>
+      </div>
+    </form>
+  </div>
+  <datalist id="dlStores"></datalist>
+  <datalist id="dlTransport"></datalist>
 
   <script src="/vendor/qrcode.js"></script>
   <script src="/js/common.js"></script>

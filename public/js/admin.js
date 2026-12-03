@@ -244,6 +244,7 @@
       else if (a.meal_redeemed_at) acts += `<button class="btn ghost small" data-act="undo-meal" data-id="${a.id}">取消 Buffet</button>`;
       acts += `<button class="btn ghost small" data-act="undo-checkin" data-id="${a.id}">取消報到</button>`;
     }
+    acts += `<button class="btn ghost small" data-edit="${a.id}">編輯</button>`;
     return `<tr>
       <td class="c-name">${esc(a.name)}</td>
       <td class="c-status">${status}</td>
@@ -254,6 +255,102 @@
       <td class="c-wide" ${a.note ? 'data-l="備註"' : ''}>${esc(a.note || '')}</td>
       <td class="acts">${acts}</td></tr>`;
   }
+
+  // ---------- 新增／編輯參加者 ----------
+  let editing = null;
+  function fillDatalists() {
+    $('dlStores').innerHTML = [...new Set(D.attendees.map((x) => x.store))].map((v) => `<option value="${esc(v)}">`).join('');
+    $('dlTransport').innerHTML = [...new Set(D.attendees.map((x) => x.transport).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join('');
+  }
+  function openEdit(a) {
+    editing = a || null;
+    fillDatalists();
+    const f = $('editForm');
+    f.elements['name'].value = a ? a.name : '';
+    f.store.value = a ? a.store : '';
+    f.room.value = a ? a.room || '' : '';
+    f.transport.value = a ? a.transport || '' : '';
+    f.buffet_eligible.value = !a || a.buffet_eligible ? '1' : '0';
+    f.staff.value = a && a.is_staff ? '1' : '0';
+    f.note.value = a ? a.note || '' : '';
+    $('editTitle').textContent = a ? `編輯：${a.name}` : '新增參加者';
+    const hasRecord = a && (a.checked_in_at || a.meal_redeemed_at);
+    $('editDelete').hidden = !a;
+    $('editDelete').disabled = !!hasRecord;
+    $('editDelete').title = hasRecord ? '已有報到或兌換紀錄，請先取消後再刪除' : '';
+    $('editErr').hidden = true;
+    updateEditHint();
+    $('editModal').hidden = false;
+    setTimeout(() => f.elements['name'].focus(), 50);
+  }
+  function updateEditHint() {
+    const f = $('editForm');
+    const n = D.attendees.filter((x) => x.store === f.store.value.trim() && (!editing || x.id !== editing.id)).length;
+    const parts = [];
+    if (f.store.value.trim() && !D.attendees.some((x) => x.store === f.store.value.trim())) parts.push('這是新的店名，儲存後會建立新店家。');
+    if (n) parts.push(`「身分」以店為單位，會套用到同店其他 ${n} 人。`);
+    if (editing && editing.checked_in_at) parts.push('此人已報到，修改後完成頁會即時顯示新資料。');
+    $('editHint').textContent = parts.join(' ');
+  }
+  $('editForm').store.addEventListener('input', () => {
+    // 選到既有店名時，身分自動帶出該店設定
+    const s = D.attendees.find((x) => x.store === $('editForm').store.value.trim());
+    if (s) $('editForm').staff.value = s.is_staff ? '1' : '0';
+    updateEditHint();
+  });
+  $('addPerson').addEventListener('click', () => openEdit(null));
+  $('editCancel').addEventListener('click', () => ($('editModal').hidden = true));
+  $('editForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = $('editForm');
+    const body = {
+      id: editing ? editing.id : undefined,
+      name: f.elements['name'].value,
+      store: f.store.value,
+      room: f.room.value,
+      transport: f.transport.value,
+      buffet_eligible: f.buffet_eligible.value === '1',
+      staff: f.staff.value === '1',
+      note: f.note.value,
+    };
+    if (!body.name.trim() || !body.store.trim()) {
+      $('editErr').textContent = '姓名與店名必填';
+      $('editErr').hidden = false;
+      return;
+    }
+    $('editSave').disabled = true;
+    try {
+      const r = await api('/api/admin/attendee/save', { body });
+      $('editModal').hidden = true;
+      toast(r.created ? `已新增 ${body.name.trim()}` : '已儲存');
+      lastRaw = '';
+      refresh();
+    } catch (e) {
+      if (e.status === 401) return showLogin();
+      $('editErr').textContent = e.message;
+      $('editErr').hidden = false;
+    } finally {
+      $('editSave').disabled = false;
+    }
+  });
+  $('editDelete').addEventListener('click', async () => {
+    if (!editing || !confirm(`確定刪除「${editing.name}（${editing.store}）」？此動作無法復原。`)) return;
+    try {
+      await api('/api/admin/attendee/delete', { body: { id: editing.id } });
+      $('editModal').hidden = true;
+      toast('已刪除');
+      lastRaw = '';
+      refresh();
+    } catch (e) {
+      if (e.status === 401) return showLogin();
+      $('editErr').textContent = e.message;
+      $('editErr').hidden = false;
+    }
+  });
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-edit]');
+    if (b) openEdit(D.attendees.find((x) => x.id === Number(b.dataset.edit)));
+  });
 
   // ---------- 店家 ----------
   $('qStore').addEventListener('input', renderStores);

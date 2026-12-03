@@ -213,6 +213,47 @@ test('晚宴座位圖：上傳後完成頁可取得，刪除後消失；舊格�
   assert.equal(old.count, 1);
 });
 
+test('名單編輯：修改、換店、新增、刪除與防呆', async () => {
+  let d = await admin('dashboard');
+  const p = d.attendees.find((x) => x.name === '曾宗翰');
+  // 修改房號、交通、Buffet、備註
+  let r = await admin('attendee/save', { id: p.id, name: '曾宗翰', store: p.store, room: '9999', transport: '北一車', buffet_eligible: false, note: '素食', staff: false });
+  assert.equal(r.ok, true);
+  d = await admin('dashboard');
+  let q = d.attendees.find((x) => x.id === p.id);
+  assert.deepEqual([q.room, q.transport, q.buffet_eligible, q.note], ['9999', '北一車', 0, '素食']);
+  // 換到新店名（自動建立店家）
+  r = await admin('attendee/save', { id: p.id, name: '曾宗翰', store: '新開的店', room: '9999', buffet_eligible: true, staff: false });
+  assert.equal(r.ok, true);
+  // 同店同名擋下
+  r = await admin('attendee/save', { name: '曾宗翰', store: '新開的店', buffet_eligible: true });
+  assert.equal(r.status, 409);
+  // 新增後可報到
+  r = await admin('attendee/save', { name: '臨時來賓', store: '新開的店', room: '808', buffet_eligible: true, staff: false });
+  assert.equal(r.created, true);
+  const t = await checkinByName('臨時來賓');
+  assert.equal((await call('/api/me?t=' + encodeURIComponent(t))).attendee.room, '808');
+  // 已報到不能刪
+  d = await admin('dashboard');
+  const guest = d.attendees.find((x) => x.name === '臨時來賓');
+  assert.equal((await admin('attendee/delete', { id: guest.id })).status, 409);
+  // 未報到可刪；店家沒人後自動移除
+  await admin('undo', { kind: 'checkin', id: guest.id });
+  assert.equal((await admin('attendee/delete', { id: guest.id })).ok, true);
+  await admin('attendee/delete', { id: p.id });
+  d = await admin('dashboard');
+  assert.ok(!d.attendees.some((x) => x.store === '新開的店'));
+  assert.ok(!d.stores.some((x) => x.name === '新開的店'));
+  // 必填
+  assert.equal((await admin('attendee/save', { name: '', store: 'x' })).status, 400);
+  // 已填問卷的店不能改為公司人員
+  const filled = d.stores.find((s) => s.survey_at);
+  if (filled) {
+    const m = d.attendees.find((x) => x.store === filled.name);
+    assert.equal((await admin('attendee/save', { id: m.id, name: m.name, store: m.store, buffet_eligible: true, staff: true })).status, 409);
+  }
+});
+
 test('無效 QR、無效 token、未登入', async () => {
   assert.equal((await admin('scan', { code: 'hello' })).status, 'invalid');
   assert.equal((await admin('scan', { code: 'M:xxxxxxxxxxxxxxxxxxxx' })).status, 'not_found');

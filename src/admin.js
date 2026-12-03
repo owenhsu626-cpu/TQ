@@ -77,6 +77,8 @@ export async function handleAdmin(request, env, path) {
   if (path === '/api/admin/dashboard' && method === 'GET') return dashboard(db, env, new URL(request.url));
   if (path === '/api/admin/checkin' && method === 'POST') return staffCheckin(db, await readJson(request));
   if (path === '/api/admin/undo' && method === 'POST') return undo(db, await readJson(request));
+  if (path === '/api/admin/attendee/save' && method === 'POST') return saveAttendee(db, await readJson(request));
+  if (path === '/api/admin/attendee/delete' && method === 'POST') return deleteAttendee(db, await readJson(request));
   if (path === '/api/admin/scan' && method === 'POST') return scan(db, await readJson(request));
   if (path === '/api/admin/redeem' && method === 'POST') return staffRedeem(db, await readJson(request));
   if (path === '/api/admin/settings' && method === 'GET') return json({ ok: true, settings: await getSettings(db) });
@@ -216,6 +218,120 @@ async function undo(db, body) {
 
 async function surveyUnlock(db, body) {
   await db.prepare('UPDATE stores SET survey_lock_by = NULL, survey_lock_until = NULL WHERE id = ?1').bind(Number(body.id)).run();
+  return json({ ok: true });
+}
+
+// ---------- 名單編輯 ----------
+
+/** 店家沒人、沒問卷、沒兌換時刪除（改店名或刪人後的空店） */
+async function cleanupStore(db, storeId) {
+  await db
+    .prepare(
+      `DELETE FROM stores WHERE id = ?1 AND gift_redeemed_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM attendees WHERE store_id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM surveys WHERE store_id = ?1)`
+    )
+    .bind(storeId)
+    .run();
+}
+
+/**
+ * 新增或修改一位參加者。body: { id?, name, store, room, transport, buffet_eligible, note, staff }
+ * 身分（公司人員）以店為單位：改了會套用到同店所有人。
+ */
+async function saveAttendee(db, body) {
+  const id = body.id ? Number(body.id) : null;
+  const name = normName(body.name);
+  const store = String(body.store ?? '').trim();
+  if (!name) throw new HttpError(400, '請輸入姓名');
+  if (!store) throw new HttpError(400, '請輸入店名');
+  if (name.length > 50 || store.length > 100) throw new HttpError(400, '姓名或店名過長');
+  const room = String(body.room ?? '').trim().slice(0, 50);
+  const transport = String(body.transport ?? '').trim().slice(0, 50);
+  const note = String(body.note ?? '').trim().slice(0, 200);
+  const buffet = body.buffet_eligible ? 1 : 0;
+  const staff = body.staff ? 1 : 0;
+
+  const cur = id ? await db.prepare('SELECT * FROM attendees WHERE id = ?1').bind(id).first() : null;
+  if (id && !cur) throw new HttpError(404, '查無此人，可能已被刪除');
+
+  let target = await db.prepare('SELECT id, is_staff FROM stores WHERE name = ?1').bind(store).first();
+  if (target && target.is_staff !== staff) {
+    if (staff) {
+      const used = await db
+        .prepare(
+          `SELECT (SELECT COUNT(*) FROM surveys WHERE store_id = ?1) AS sv,
+                  (SELECT gift_redeemed_at FROM stores WHERE id = ?1) AS gift`
+        )
+        .bind(target.id)
+        .first();
+      if (used.sv || used.gift) throw new HttpError(409, `「${store}」已填問卷或已兌換贈品，不能改為公司人員`);
+    }
+  }
+
+  // 換店：已代表原店填寫問卷者不可換店
+  if (cur && (!target || target.id !== cur.store_id)) {
+    const filled = await db.prepare('SELECT 1 FROM surveys WHERE attendee_id = ?1').bind(id).first();
+    if (filled) throw new HttpError(409, '此人已代表原店填寫問卷，不能更換店名');
+  }
+
+  if (!target) {
+    await db.prepare('INSERT INTO stores (name, gift_token, is_staff) VALUES (?1, ?2, ?3)').bind(store, randomToken(), staff).run();
+    target = await db.prepare('SELECT id, is_staff FROM stores WHERE name = ?1').bind(store).first();
+  } else if (target.is_staff !== staff) {
+    await db.prepare('UPDATE stores SET is_staff = ?1, survey_lock_by = NULL, survey_lock_until = NULL WHERE id = ?2').bind(staff, target.id).run();
+  }
+
+  try {
+    if (cur) {
+      await db
+        .prepare(
+          `UPDATE attendees SET name = ?1, store_id = ?2, room = ?3, transport = ?4, buffet_eligible = ?5, note = ?6
+           WHERE id = ?7`
+        )
+        .bind(name, target.id, room, transport, buffet, note, id)
+        .run();
+      if (cur.store_id !== target.id) {
+        await db
+          .prepare('UPDATE stores SET survey_lock_by = NULL, survey_lock_until = NULL WHERE id = ?1 AND survey_lock_by = ?2')
+          .bind(cur.store_id, id)
+          .run();
+        await cleanupStore(db, cur.store_id);
+      }
+    } else {
+      await db
+        .prepare(
+          `INSERT INTO attendees (name, store_id, room, transport, buffet_eligible, note, token)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+        )
+        .bind(name, target.id, room, transport, buffet, note, randomToken())
+        .run();
+    }
+  } catch (e) {
+    if (String(e.message || e).includes('UNIQUE')) {
+      if (!cur) await cleanupStore(db, target.id);
+      throw new HttpError(409, `「${store}」已經有一位「${name}」`);
+    }
+    throw e;
+  }
+  return json({ ok: true, created: !cur });
+}
+
+/** 刪除參加者：只限未報到、未兌換、沒有填問卷的人 */
+async function deleteAttendee(db, body) {
+  const id = Number(body.id);
+  const a = await db.prepare('SELECT * FROM attendees WHERE id = ?1').bind(id).first();
+  if (!a) throw new HttpError(404, '查無此人');
+  const res = await db
+    .prepare(
+      `DELETE FROM attendees WHERE id = ?1 AND checked_in_at IS NULL AND meal_redeemed_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM surveys WHERE attendee_id = ?1)`
+    )
+    .bind(id)
+    .run();
+  if (!res.meta.changes) throw new HttpError(409, '此人已有報到、兌換或問卷紀錄，不能刪除（可先取消報到與兌換）');
+  await db.prepare('UPDATE stores SET survey_lock_by = NULL, survey_lock_until = NULL WHERE survey_lock_by = ?1').bind(id).run();
+  await cleanupStore(db, a.store_id);
   return json({ ok: true });
 }
 
