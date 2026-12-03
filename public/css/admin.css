@@ -96,8 +96,9 @@ code { background: var(--blue-light); padding: 1px 6px; border-radius: 6px; font
 /* 掃碼 */
 .scan-grid { display: grid; gap: 16px; }
 @media (min-width: 900px) { .scan-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
-.reader { width: 100%; max-width: 480px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #111; min-height: 60px; }
-.reader:empty { display: none; }
+.reader { width: 100%; max-width: 480px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #111; min-height: 240px; }
+.reader video { width: 100% !important; height: auto !important; display: block; }
+.cam-tip { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fbe9ea; color: var(--red-dark); font-size: 14px; white-space: pre-line; }
 .scan-result { border-radius: var(--r-card); padding: 20px; margin-bottom: 16px; text-align: center; color: #fff; }
 .scan-result.idle { background: var(--blue-light); color: var(--ink); }
 .scan-result.ok { background: #0b7a3e; }

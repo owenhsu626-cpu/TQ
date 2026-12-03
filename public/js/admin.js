@@ -463,21 +463,58 @@
     });
   }
 
+  /** 把相機錯誤轉成現場看得懂的說明 */
+  function cameraHelp(e) {
+    const ua = navigator.userAgent;
+    const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger|WhatsApp/i.test(ua);
+    const ios = /iPhone|iPad|iPod/i.test(ua);
+    const name = (e && (e.name || '')) + ' ' + String((e && e.message) || e || '');
+    if (inApp) return '目前在 LINE／Facebook 等 App 內建瀏覽器開啟，無法使用相機。\n請按右上角選單，選「用預設瀏覽器開啟」（Safari 或 Chrome）。';
+    if (!window.isSecureContext || !navigator.mediaDevices) return '此頁面不是安全連線（HTTPS），瀏覽器不允許使用相機。請用 https:// 網址開啟。';
+    if (/NotAllowed|Permission|denied/i.test(name)) {
+      return ios
+        ? '相機權限被拒絕。\n請到 iPhone「設定 → Safari → 相機」改為「允許」，或點網址列左側「大小」圖示 → 網站設定 → 相機 → 允許，然後重新整理頁面。'
+        : '相機權限被拒絕。\n請點網址列左側的鎖頭圖示 → 權限 → 相機 → 允許，然後重新整理頁面。';
+    }
+    if (/NotFound|Devices? not found|OverconstrainedError/i.test(name)) return '找不到可用的相機。';
+    if (/NotReadable|TrackStart|Could not start/i.test(name)) return '相機正被其他 App 使用（例如相機、視訊通話），請關閉後再試一次。';
+    return '無法開啟相機（' + name.trim().slice(0, 80) + '）。\n請改用 Safari 或 Chrome，或改用名單頁直接兌換。';
+  }
+
   $('camStart').addEventListener('click', async () => {
+    $('camTip').hidden = true;
+    $('camStart').disabled = true;
     try {
       await loadScript('/vendor/html5-qrcode.min.js');
-      scanner = new Html5Qrcode('reader', { verbose: false });
+      // 先顯示容器再啟動：掃碼元件會依容器寬度計算掃描框，隱藏（寬度 0）時會啟動失敗
+      $('reader').hidden = false;
+      await new Promise((r) => requestAnimationFrame(r));
+      scanner = new Html5Qrcode('reader', { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
       await scanner.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; } },
+        {
+          fps: 12,
+          qrbox: (w, h) => {
+            const s = Math.max(180, Math.floor(Math.min(w || 300, h || 300) * 0.8));
+            return { width: Math.min(s, w || s), height: Math.min(s, h || s) };
+          },
+        },
         onScan,
         () => {}
       );
       $('camStart').hidden = true;
       $('camStop').hidden = false;
+      showResult('idle', '請將 QR Code 對準框內', '', '');
     } catch (e) {
+      const s = scanner;
       scanner = null;
-      showResult('bad', '無法開啟相機', '', '請允許瀏覽器使用相機，或改用名單頁直接兌換');
+      if (s) s.clear && Promise.resolve().then(() => s.clear()).catch(() => {});
+      $('reader').hidden = true;
+      $('camTip').textContent = cameraHelp(e);
+      $('camTip').hidden = false;
+      showResult('bad', '無法開啟相機', '', '請看相機下方的說明，或改用名單頁直接兌換');
+    } finally {
+      $('camStart').disabled = false;
     }
   });
   $('camStop').addEventListener('click', stopCamera);
@@ -490,6 +527,7 @@
     }
     $('camStart').hidden = false;
     $('camStop').hidden = true;
+    $('reader').hidden = true;
   }
 
   async function onScan(code) {
