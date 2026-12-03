@@ -502,8 +502,18 @@
         onScan,
         () => {}
       );
+      // iPhone Safari：影片需 playsinline + muted 才會在頁面內播放
+      const v = document.querySelector('#reader video');
+      if (v) {
+        v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', '');
+        v.muted = true;
+        v.play && v.play().catch(() => {});
+      }
       $('camStart').hidden = true;
       $('camStop').hidden = false;
+      document.body.classList.add('scanning');
+      $('reader').scrollIntoView({ block: 'center' });
       showResult('idle', '請將 QR Code 對準框內', '', '');
     } catch (e) {
       const s = scanner;
@@ -528,6 +538,7 @@
     $('camStart').hidden = false;
     $('camStop').hidden = true;
     $('reader').hidden = true;
+    document.body.classList.remove('scanning');
   }
 
   async function onScan(code) {

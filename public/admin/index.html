@@ -24,6 +24,7 @@
       </label>
       <div class="alert error" id="loginErr" role="alert" hidden></div>
       <button class="btn block" type="submit" id="loginBtn">登入</button>
+      <p class="muted small" style="margin:12px 0 0">系統版本 __BUILD__</p>
     </form>
   </div>
 
@@ -34,6 +35,7 @@
         <img class="logo" src="/assets/logo.png" width="1232" height="153" alt="BRIDGESTONE">
         <span class="env" id="envBadge"></span>
         <span class="sync" id="sync" title="每 5 秒自動更新"></span>
+        <span class="ver" title="系統版本">v__BUILD__</span>
         <button class="btn ghost small" type="button" id="logout">登出</button>
       </div>
       <nav class="tabs" role="tablist" aria-label="後台功能">
@@ -75,13 +77,13 @@
       <!-- 掃碼 -->
       <section class="tab" id="tab-scan" hidden>
         <div class="scan-grid">
-          <div class="card">
+          <div class="card scan-cam">
             <h2 class="card-title">掃描 Buffet／贈品 QR Code</h2>
             <div id="reader" class="reader" hidden></div>
             <p class="cam-tip" id="camTip" hidden></p>
             <div class="btn-row" style="margin-top:12px">
               <button class="btn" type="button" id="camStart">開啟相機</button>
-              <button class="btn ghost" type="button" id="camStop" hidden>關閉相機</button>
+              <button class="btn ghost cam-stop" type="button" id="camStop" hidden>關閉相機</button>
             </div>
             <p class="muted small">系統會自動判斷是 Buffet 兌換券或贈品。掃不到時，請改用「名單」或「問卷／贈品」頁直接按兌換。</p>
           </div>

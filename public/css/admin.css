@@ -160,3 +160,35 @@ code { background: var(--blue-light); padding: 1px 6px; border-radius: 6px; font
 /* 新增／編輯參加者 */
 .edit-card { max-width: 640px !important; max-height: calc(100dvh - 32px); overflow: auto; }
 .btn.danger { color: var(--red-dark); border-color: #e8b9bc; }
+
+.ver { font-size: 11px; color: var(--blue-gray); white-space: nowrap; }
+@media (max-width: 480px) { .ver { display: none; } }
+
+/* 掃碼：開啟相機後在手機上改為全螢幕掃描畫面
+   版面（由上而下）：標題 → 相機畫面 → 掃描結果 → 關閉相機（固定在底部，不會被遮住） */
+@media (max-width: 900px) {
+  body.scanning { overflow: hidden; }
+  body.scanning .scan-cam {
+    position: fixed; inset: 0; z-index: 40; margin: 0; border-radius: 0; box-shadow: none;
+    background: #000; padding: calc(12px + env(safe-area-inset-top)) 12px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  body.scanning .scan-cam .card-title { color: #fff; margin: 0; align-self: flex-start; font-size: 16px; }
+  body.scanning .scan-cam > .muted { display: none; }
+  body.scanning .scan-cam .reader {
+    max-width: none; border-radius: 16px;
+    width: min(100%, calc((100dvh - 330px) * 4 / 3)); /* 相機畫面 4:3，留空間給下方結果與按鈕 */
+  }
+  body.scanning .scan-cam .btn-row {
+    position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 42; margin: 0 !important;
+  }
+  body.scanning .cam-stop { background: #fff; min-height: 52px; }
+  body.scanning #scanResult {
+    position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 41; margin: 0;
+    padding: 12px 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  }
+  body.scanning #scanResult .sr-title { font-size: 20px; }
+  body.scanning #scanResult .sr-who { font-size: 16px; margin-top: 2px; }
+  body.scanning #scanResult .sr-sub { font-size: 14px; margin-top: 2px; }
+  body.scanning #scanResult.idle { background: rgba(255, 255, 255, 0.92); }
+}

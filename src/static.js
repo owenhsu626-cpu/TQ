@@ -48,8 +48,9 @@ export function serveStatic(request) {
   const headers = {
     'content-type': a.type,
     etag: a.etag,
-    // HTML 每次確認更新；其他檔案快取 1 小時（更新後最慢 1 小時生效）
-    'cache-control': isHtml ? 'no-cache' : 'public, max-age=3600',
+    // HTML 每次確認更新；css／js 由 HTML 帶 ?v=版本，換版即換網址，可長期快取；
+    // 未帶版本號的請求（舊頁面）只快取 60 秒
+    'cache-control': isHtml ? 'no-cache' : url.searchParams.get('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
   };
