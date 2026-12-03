@@ -225,10 +225,14 @@ async function undo(db, body) {
     const a = await db.prepare('SELECT meal_redeemed_at FROM attendees WHERE id = ?1').bind(id).first();
     if (!a) throw new HttpError(404, '查無此人');
     if (a.meal_redeemed_at) throw new HttpError(409, '此人已兌換 Buffet，請先取消 Buffet 兌換');
+    // 換發新的個人 token：誤報到者手機上存的舊連結／QR Code 立即失效，本人重新報到後也不會被看到
     await db
-      .prepare('UPDATE attendees SET checked_in_at = NULL, checkin_method = NULL, rules_agreed_at = NULL WHERE id = ?1')
-      .bind(id)
+      .prepare(
+        'UPDATE attendees SET checked_in_at = NULL, checkin_method = NULL, rules_agreed_at = NULL, manual_fail_count = 0, token = ?2 WHERE id = ?1'
+      )
+      .bind(id, randomToken())
       .run();
+    await db.prepare('UPDATE stores SET survey_lock_by = NULL, survey_lock_until = NULL WHERE survey_lock_by = ?1').bind(id).run();
   } else if (body.kind === 'meal') {
     await db.prepare('UPDATE attendees SET meal_redeemed_at = NULL, meal_redeemed_by = NULL WHERE id = ?1').bind(id).run();
   } else if (body.kind === 'gift') {

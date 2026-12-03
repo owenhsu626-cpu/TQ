@@ -415,7 +415,7 @@
     const s = D.stores.find((x) => x.id === id);
     const confirms = {
       checkin: a && `確認幫「${a.name}（${a.store}）」代為報到？\n請先向本人說明酒店住宿規範。`,
-      'undo-checkin': a && `取消「${a.name}」的報到紀錄？`,
+      'undo-checkin': a && `取消「${a.name}」的報到紀錄？\n此人原本的個人連結與 QR Code 會失效，本人重新報到後會拿到新的。`,
       meal: a && `確認兌換「${a.name}（${a.store}）」的 Buffet 兌換券？`,
       'undo-meal': a && `取消「${a.name}」的 Buffet 兌換紀錄？`,
       gift: s && `確認兌換「${s.name}」的店家贈品？`,

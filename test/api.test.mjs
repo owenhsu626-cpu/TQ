@@ -213,6 +213,20 @@ test('晚宴座位圖：上傳後完成頁可取得，刪除後消失；舊格�
   assert.equal(old.count, 1);
 });
 
+test('取消報到：舊的個人連結失效，本人重新報到拿到新連結', async () => {
+  const old = await checkinByName('周雅婷');
+  assert.equal((await call('/api/me?t=' + encodeURIComponent(old))).status, 200);
+  const d = await admin('dashboard');
+  const p = d.attendees.find((x) => x.name === '周雅婷');
+  await admin('undo', { kind: 'checkin', id: p.id });
+  assert.equal((await call('/api/me?t=' + encodeURIComponent(old))).status, 404);
+  const fresh = await checkinByName('周雅婷');
+  assert.notEqual(fresh, old);
+  assert.equal((await call('/api/me?t=' + encodeURIComponent(old))).status, 404);
+  assert.equal((await admin('scan', { code: 'M:' + old })).status, 'not_found');
+  assert.ok((await call('/api/me?t=' + encodeURIComponent(fresh))).attendee);
+});
+
 test('名單編輯：修改、換店、新增、刪除與防呆', async () => {
   let d = await admin('dashboard');
   const p = d.attendees.find((x) => x.name === '曾宗翰');
