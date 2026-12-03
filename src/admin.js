@@ -528,6 +528,7 @@ async function importCsv(db, env, body) {
 }
 
 const METHOD = { self: '自助', staff: '櫃檯', scan: '掃碼', manual: '人工兌換' };
+const METHOD_MEAL = { ...METHOD, self: 'Buffet 入口頁' };
 
 async function exportCsv(db, type) {
   let name;
@@ -554,7 +555,7 @@ async function exportCsv(db, type) {
         METHOD[r.checkin_method] || '',
         r.rules_agreed_at,
         r.meal_redeemed_at,
-        METHOD[r.meal_redeemed_by] || '',
+        METHOD_MEAL[r.meal_redeemed_by] || '',
       ])
     );
   } else if (type === 'surveys') {

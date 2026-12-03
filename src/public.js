@@ -29,6 +29,7 @@ export async function handlePublic(request, env, path) {
   if (path === '/api/survey/cancel' && method === 'POST') return surveyCancel(db, await readJson(request));
   if (path === '/api/survey/submit' && method === 'POST') return surveySubmit(db, await readJson(request));
   if (path === '/api/redeem/manual' && method === 'POST') return manualRedeem(db, await readJson(request));
+  if (path === '/api/buffet/redeem' && method === 'POST') return buffetRedeem(db, await readJson(request));
   if (path === '/api/seating-chart' && (method === 'GET' || method === 'HEAD')) return seatingChart(db, request);
   throw new HttpError(404, '找不到此功能');
 }
@@ -314,4 +315,22 @@ async function seatingChart(db, request) {
   const headers = { 'content-type': f.mime, etag, 'cache-control': 'public, max-age=60' };
   if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
   return new Response(request.method === 'HEAD' ? null : new Uint8Array(f.data), { headers });
+}
+
+/**
+ * Buffet 入口：已報到、有資格者一打開即記錄兌換（只記一次），
+ * 不論第幾次打開都回傳成功與首次兌換時間，參加者出示畫面給工作人員即可。
+ */
+async function buffetRedeem(db, body) {
+  const a = await attendeeByToken(db, body.t);
+  const r = await redeemMeal(db, { id: a.id }, 'self');
+  const ok = r.status === 'redeemed' || r.status === 'already';
+  return json({
+    ok,
+    status: ok ? 'success' : r.status,
+    first: r.status === 'redeemed',
+    at: r.at || null,
+    name: a.name,
+    store: a.store,
+  });
 }

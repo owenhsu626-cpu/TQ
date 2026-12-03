@@ -60,8 +60,11 @@
       !bf.eligible
         ? noticeBlock('您沒有 Buffet 兌換券', '如有疑問請洽工作人員')
         : bf.redeemed_at
-        ? redeemedBlock(`Buffet 已兌換 ${hm(bf.redeemed_at)}`, bf.redeemed_at)
-        : qrBlock('meal', bf.code, '用餐時請出示此 QR Code 給工作人員掃描（每人一份）')
+        ? redeemedBlock(`Buffet 已兌換 ${hm(bf.redeemed_at)}`, bf.redeemed_at) +
+          `<a class="btn ghost block" style="margin-top:12px" href="/buffet">再次開啟兌換畫面</a>`
+        : `<p style="margin-top:0">用餐時請掃描 Buffet 現場的 QR Code，或按下方按鈕，將綠色「兌換成功」畫面出示給工作人員（每人一份）。</p>
+           <a class="btn block" href="/buffet">開啟 Buffet 兌換畫面</a>
+           <p class="muted small" style="margin:8px 0 0">開啟即完成兌換，請於用餐時再開啟。</p>`
     );
 
     // 問卷（公司人員不顯示問卷與贈品）

@@ -5,10 +5,52 @@
   display: inline-block; margin: 0 0 6px; padding: 2px 12px; border-radius: 99px;
   background: var(--red); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: 0.15em;
 }
-.who { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; }
-.who-name { margin: 0; font-size: 22px; font-weight: 700; }
-.who .btn { flex: none; }
-.redeemed.big-done { padding: 28px 18px; }
-.redeemed.big-done strong { font-size: 24px; }
-.redeemed.big-done .tick { width: 64px; height: 64px; }
-.redeemed.big-done .tick svg { width: 36px; height: 36px; }
+
+/* 全螢幕結果畫面：工作人員一眼辨識 */
+.full {
+  position: fixed; inset: 0; z-index: 30; color: #fff; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.full.ok {
+  /* 亮綠色＋斜紋流動：與一般頁面、錯誤畫面明顯不同 */
+  background:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 0 28px, transparent 28px 56px),
+    linear-gradient(160deg, #10b35a, #078a43);
+  background-size: 80px 80px, 100% 100%;
+  animation: flow 1.6s linear infinite;
+}
+@keyframes flow { to { background-position: 80px 0, 0 0; } }
+.full.no { background: #5b6770; }
+.full-inner { width: 100%; max-width: 480px; }
+.full-brand { margin: 0 0 18px; font-size: 11px; letter-spacing: 0.2em; opacity: 0.85; }
+.ok-badge {
+  width: 120px; height: 120px; margin: 0 auto 14px; border-radius: 50%; background: #fff; color: #078a43;
+  display: grid; place-items: center; box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.25);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.ok-badge svg { width: 72px; height: 72px; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 22px rgba(255, 255, 255, 0.08); } }
+.no-badge {
+  width: 100px; height: 100px; margin: 0 auto 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.18);
+  display: grid; place-items: center; font-size: 54px; font-weight: 700;
+}
+.full-title { font-size: clamp(30px, 9vw, 44px); font-weight: 900; letter-spacing: 0.04em; margin: 0; }
+.full-name { margin: 18px 0 0; font-size: clamp(34px, 11vw, 52px); font-weight: 900; line-height: 1.15; word-break: break-all; }
+.full-store { margin: 6px 0 0; font-size: clamp(18px, 5.5vw, 24px); font-weight: 700; opacity: 0.95; word-break: break-all; }
+.full-cta {
+  display: inline-block; margin: 22px 0 0; padding: 10px 18px; border-radius: 999px;
+  background: #fff; color: #078a43; font-size: 18px; font-weight: 900;
+}
+.full.no .full-cta { color: #5b6770; }
+.full-time { margin: 14px 0 0; font-size: 15px; opacity: 0.9; }
+.full-clock { margin: 4px 0 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.full-notme {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
+  background: none; border: 0; color: #fff; opacity: 0.75; text-decoration: underline; font-size: 14px; min-height: 44px; cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .full.ok, .ok-badge { animation: none; }
+}
+.full.no .full-title { font-size: clamp(24px, 7vw, 36px); }

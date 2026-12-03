@@ -227,6 +227,32 @@ test('取消報到：舊的個人連結失效，本人重新報到拿到新連�
   assert.ok((await call('/api/me?t=' + encodeURIComponent(fresh))).attendee);
 });
 
+test('Buffet 入口：開啟即兌換，重複開啟都顯示成功（只記一次）；無資格不兌換', async () => {
+  const t = await checkinByName('邱建宏');
+  const r1 = await call('/api/buffet/redeem', { t });
+  assert.equal(r1.status, 'success');
+  assert.equal(r1.first, true);
+  assert.equal(r1.name, '邱建宏');
+  for (let i = 0; i < 3; i++) {
+    const r = await call('/api/buffet/redeem', { t });
+    assert.equal(r.status, 'success');
+    assert.equal(r.first, false);
+    assert.equal(r.at, r1.at);
+  }
+  const me = await call('/api/me?t=' + encodeURIComponent(t));
+  assert.equal(me.buffet.redeemed_at, r1.at);
+  const rs = await Promise.all(Array.from({ length: 8 }, () => call('/api/buffet/redeem', { t })));
+  assert.equal(rs.filter((r) => r.first).length, 0);
+  const d = await admin('dashboard');
+  const no = d.attendees.find((x) => !x.buffet_eligible && !x.checked_in_at);
+  const tn = await checkinByName(no.name, no.store);
+  assert.equal((await call('/api/buffet/redeem', { t: tn })).status, 'not_eligible');
+  assert.equal((await call('/api/buffet/redeem', { t: 'not-a-real-token-xxxx' })).status, 404);
+  const fresh = await checkinByName('林郁婷');
+  const all = await Promise.all(Array.from({ length: 6 }, () => call('/api/buffet/redeem', { t: fresh })));
+  assert.equal(all.filter((r) => r.first).length, all.some((r) => r.status === 'not_eligible') ? 0 : 1);
+});
+
 test('名單編輯：修改、換店、新增、刪除與防呆', async () => {
   let d = await admin('dashboard');
   const p = d.attendees.find((x) => x.name === '曾宗翰');
