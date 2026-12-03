@@ -14,6 +14,12 @@ preview_urls = false
 command = "node scripts/build-assets.mjs"
 watch_dir = "public"
 
+# 圖片以二進位 Data 模組打包（不需執行時解碼）
+[[rules]]
+type = "Data"
+globs = ["**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.webp", "**/*.ico"]
+fallthrough = true
+
 # ---------- 測試站 ----------
 [env.test]
 name = "bridgestone-checkin-test"

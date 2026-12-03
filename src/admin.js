@@ -97,6 +97,9 @@ export async function handleAdmin(request, env, path) {
 
 // ---------- 監控 ----------
 
+// 共用一個中文排序器（每次呼叫 localeCompare 帶語系都會重建排序器，很耗 CPU）
+const ZH = new Intl.Collator('zh-TW').compare;
+
 async function dataRev(db) {
   const r = await db.prepare("SELECT value FROM settings WHERE key = 'data_rev'").first();
   return r ? String(r.value) : '0';
@@ -110,6 +113,24 @@ async function dashboard(db, env, url) {
   const rev = await dataRev(db);
   const now = nowTw();
   if (url.searchParams.get('rev') === rev) return json({ ok: true, unchanged: true, rev, now });
+
+  // 同一資料版本的完整名單在邊緣快取 30 秒：多台後台同時刷新只讀一次 D1
+  // （快取鍵為內部網址，僅 Worker 程式可讀，不會直接對外提供；workers.dev 上 Cache API 不作用）
+  const cacheKey = new Request(`${url.origin}/__internal/dashboard/${encodeURIComponent(env.ENV_NAME || '')}/${rev}`);
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  if (cache) {
+    const hit = await cache.match(cacheKey);
+    if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  const res = await buildDashboard(db, env, rev, now);
+  if (cache) {
+    const copy = new Response(res.clone().body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'max-age=30' } });
+    await cache.put(cacheKey, copy).catch(() => {});
+  }
+  return res;
+}
+
+async function buildDashboard(db, env, rev, now) {
 
   // 不用 JOIN／相關子查詢：各表各讀一次，在程式內組合（讀取列數約等於資料列數）
   const [att, stores, surveys, gift, chart] = await Promise.all([
@@ -140,7 +161,7 @@ async function dashboard(db, env, url) {
       if (x.checked_in_at) checked.set(x.store_id, (checked.get(x.store_id) || 0) + 1);
       return { ...x, store: s.name, is_staff: s.is_staff };
     })
-    .sort((p, q) => (p.store === q.store ? p.name.localeCompare(q.name, 'zh-TW') : String(p.store).localeCompare(String(q.store), 'zh-TW')));
+    .sort((p, q) => (p.store === q.store ? ZH(p.name, q.name) : ZH(String(p.store), String(q.store))));
   // 問卷／贈品只計一般店家（公司人員不填問卷、不領贈品）
   const st = stores.results
     .filter((s) => !s.is_staff)
@@ -156,7 +177,7 @@ async function dashboard(db, env, url) {
         lock_name: locked ? nameById.get(s.survey_lock_by) || null : null,
       };
     })
-    .sort((p, q) => p.name.localeCompare(q.name, 'zh-TW'));
+    .sort((p, q) => ZH(p.name, q.name));
   return json({
     ok: true,
     rev,

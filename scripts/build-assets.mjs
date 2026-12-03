@@ -31,6 +31,7 @@ function walk(dir) {
 }
 
 const entries = {};
+const imports = [];
 let total = 0;
 for (const file of walk(pub).sort()) {
   const ext = extname(file).toLowerCase();
@@ -38,15 +39,20 @@ for (const file of walk(pub).sort()) {
   const buf = readFileSync(file);
   total += buf.length;
   const path = '/' + relative(pub, file).split('\\').join('/');
-  entries[path] = {
-    type: TYPES[ext],
-    etag: '"' + createHash('sha1').update(buf).digest('hex').slice(0, 16) + '"',
-    ...(TEXT.has(ext) ? { text: buf.toString('utf8') } : { b64: buf.toString('base64') }),
-  };
+  const etag = '"' + createHash('sha1').update(buf).digest('hex').slice(0, 16) + '"';
+  if (TEXT.has(ext)) {
+    entries[path] = { type: TYPES[ext], etag, text: buf.toString('utf8') };
+  } else {
+    // 圖片以 Data 模組匯入（ArrayBuffer），執行時不需 base64 解碼，省 CPU
+    const v = 'bin' + imports.length;
+    imports.push(`import ${v} from ${JSON.stringify('../public' + path)};`);
+    entries[path] = { type: TYPES[ext], etag, bin: v };
+  }
 }
 
+const body = JSON.stringify(entries).replace(/"bin":"(bin\d+)"/g, '"bin":$1');
 writeFileSync(
   join(root, 'src/static-assets.gen.js'),
-  '// 自動產生（scripts/build-assets.mjs），請勿手動修改\nexport default ' + JSON.stringify(entries) + ';\n'
+  '// 自動產生（scripts/build-assets.mjs），請勿手動修改\n' + imports.join('\n') + '\nexport default ' + body + ';\n'
 );
 console.log(`static assets: ${Object.keys(entries).length} files, ${(total / 1024).toFixed(0)} KB`);

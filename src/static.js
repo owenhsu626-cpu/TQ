@@ -7,12 +7,7 @@ function body(path) {
   let b = cache.get(path);
   if (!b) {
     const a = ASSETS[path];
-    if (a.text !== undefined) b = new TextEncoder().encode(a.text);
-    else {
-      const bin = atob(a.b64);
-      b = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
-    }
+    b = a.text !== undefined ? new TextEncoder().encode(a.text) : new Uint8Array(a.bin);
     cache.set(path, b);
   }
   return b;
