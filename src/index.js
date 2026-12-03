@@ -4,6 +4,9 @@ import { handlePublic } from './public.js';
 import { handleAdmin } from './admin.js';
 import { serveStatic } from './static.js';
 
+// 這些 POST 不會改動名單資料，不必遞增資料版本號
+const NO_REV = new Set(['/api/identify', '/api/admin/login', '/api/admin/logout']);
+
 const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
@@ -26,6 +29,10 @@ export default {
     try {
       if (!env.DB) throw new HttpError(500, '資料庫未設定');
       const res = path.startsWith('/api/admin/') ? await handleAdmin(request, env, path) : await handlePublic(request, env, path);
+      // 有寫入的請求成功後遞增資料版本號，後台據此判斷是否需重新讀取名單
+      if (request.method !== 'GET' && res.status < 400 && !NO_REV.has(path)) {
+        await env.DB.prepare("UPDATE settings SET value = CAST(value AS INTEGER) + 1 WHERE key = 'data_rev'").run();
+      }
       return withHeaders(res);
     } catch (e) {
       if (e instanceof HttpError) return withHeaders(err(e.message, e.status, e.extra));

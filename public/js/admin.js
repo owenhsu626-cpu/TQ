@@ -54,17 +54,25 @@
   }
 
   // ---------- 資料同步（每 5 秒） ----------
+  let rev = '';
+  let polls = 0;
   async function refresh() {
     try {
-      const res = await fetch('/api/admin/dashboard', { credentials: 'same-origin' });
+      // 平常帶上版本號，資料沒變只回 unchanged；每 12 次（約 1 分鐘）強制完整更新一次（填寫鎖逾時等）
+      const force = !lastRaw || ++polls % 12 === 0;
+      const res = await fetch('/api/admin/dashboard' + (force || !rev ? '' : '?rev=' + encodeURIComponent(rev)), { credentials: 'same-origin' });
       if (res.status === 401) return showLogin();
       if (!res.ok) throw new Error();
       const raw = await res.text();
+      const peek = JSON.parse(raw);
       $('sync').innerHTML = '<span class="lbl">已同步 </span>' + new Date().toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
       $('sync').classList.remove('err');
-      if (raw === lastRaw) return;
-      lastRaw = raw;
-      D = JSON.parse(raw);
+      if (peek.unchanged) return;
+      rev = peek.rev || '';
+      const cmp = raw.replace(/"now":"[^"]*",?/, '');
+      if (cmp === lastRaw) return;
+      lastRaw = cmp;
+      D = peek;
       renderAll();
     } catch {
       $('sync').textContent = '連線中斷，重試中…';

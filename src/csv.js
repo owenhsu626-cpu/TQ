@@ -144,7 +144,9 @@ export function parseAttendeeCsv(text) {
 }
 
 function esc(v) {
-  const s = v === null || v === undefined ? '' : String(v);
+  let s = v === null || v === undefined ? '' : String(v);
+  // 防 Excel 公式注入：開頭為 = + - @ 的文字前加 '
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 

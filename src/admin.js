@@ -74,7 +74,7 @@ export async function handleAdmin(request, env, path) {
 
   if (!(await isAuthed(request, env))) throw new HttpError(401, '請先登入');
 
-  if (path === '/api/admin/dashboard' && method === 'GET') return dashboard(db, env);
+  if (path === '/api/admin/dashboard' && method === 'GET') return dashboard(db, env, new URL(request.url));
   if (path === '/api/admin/checkin' && method === 'POST') return staffCheckin(db, await readJson(request));
   if (path === '/api/admin/undo' && method === 'POST') return undo(db, await readJson(request));
   if (path === '/api/admin/scan' && method === 'POST') return scan(db, await readJson(request));
@@ -95,41 +95,69 @@ export async function handleAdmin(request, env, path) {
 
 // ---------- 監控 ----------
 
-async function dashboard(db, env) {
-  const [att, stores, gift] = await Promise.all([
-    db
-      .prepare(
-        `SELECT a.id, a.name, a.store_id, s.name AS store, s.is_staff, a.room, a.transport, a.buffet_eligible, a.note,
-                a.checked_in_at, a.checkin_method, a.meal_redeemed_at, a.meal_redeemed_by
-         FROM attendees a JOIN stores s ON s.id = a.store_id ORDER BY s.name, a.name`
-      )
-      .all(),
-    db
-      .prepare(
-        `SELECT s.id, s.name, s.is_staff, s.gift_redeemed_at, s.gift_redeemed_by, s.survey_lock_by, s.survey_lock_until,
-                (SELECT COUNT(*) FROM attendees a WHERE a.store_id = s.id) AS members,
-                (SELECT COUNT(*) FROM attendees a WHERE a.store_id = s.id AND a.checked_in_at IS NOT NULL) AS checked,
-                v.submitted_at AS survey_at, va.name AS survey_by,
-                la.name AS lock_name
-         FROM stores s
-         LEFT JOIN surveys v ON v.store_id = s.id
-         LEFT JOIN attendees va ON va.id = v.attendee_id
-         LEFT JOIN attendees la ON la.id = s.survey_lock_by
-         ORDER BY s.name`
-      )
-      .all(),
-    giftRemaining(db),
-  ]);
+async function dataRev(db) {
+  const r = await db.prepare("SELECT value FROM settings WHERE key = 'data_rev'").first();
+  return r ? String(r.value) : '0';
+}
+
+/**
+ * 後台監控資料。?rev=N 與目前資料版本相同時只回 { unchanged: true }（讀 1 列），
+ * 避免多台裝置每 5 秒重讀整份名單而耗盡 D1 每日讀取額度。
+ */
+async function dashboard(db, env, url) {
+  const rev = await dataRev(db);
   const now = nowTw();
-  const a = att.results;
+  if (url.searchParams.get('rev') === rev) return json({ ok: true, unchanged: true, rev, now });
+
+  // 不用 JOIN／相關子查詢：各表各讀一次，在程式內組合（讀取列數約等於資料列數）
+  const [att, stores, surveys, gift, chart] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id, name, store_id, room, transport, buffet_eligible, note,
+                checked_in_at, checkin_method, meal_redeemed_at, meal_redeemed_by FROM attendees`
+      )
+      .all(),
+    db
+      .prepare(
+        `SELECT id, name, is_staff, gift_redeemed_at, gift_redeemed_by, survey_lock_by, survey_lock_until FROM stores`
+      )
+      .all(),
+    db.prepare('SELECT store_id, attendee_id, submitted_at FROM surveys').all(),
+    giftRemaining(db),
+    db.prepare("SELECT updated_at, length(data) AS bytes FROM files WHERE key = 'seating_chart'").first(),
+  ]);
+  const storeById = new Map(stores.results.map((s) => [s.id, s]));
+  const nameById = new Map(att.results.map((x) => [x.id, x.name]));
+  const surveyByStore = new Map(surveys.results.map((v) => [v.store_id, v]));
+  const members = new Map();
+  const checked = new Map();
+  const a = att.results
+    .map((x) => {
+      const s = storeById.get(x.store_id) || {};
+      members.set(x.store_id, (members.get(x.store_id) || 0) + 1);
+      if (x.checked_in_at) checked.set(x.store_id, (checked.get(x.store_id) || 0) + 1);
+      return { ...x, store: s.name, is_staff: s.is_staff };
+    })
+    .sort((p, q) => (p.store === q.store ? p.name.localeCompare(q.name, 'zh-TW') : String(p.store).localeCompare(String(q.store), 'zh-TW')));
   // 問卷／贈品只計一般店家（公司人員不填問卷、不領贈品）
-  const st = stores.results.filter((s) => !s.is_staff).map((s) => ({
-    ...s,
-    lock_name: s.survey_lock_until && s.survey_lock_until > now && !s.survey_at ? s.lock_name : null,
-  }));
-  const chart = await db.prepare("SELECT updated_at, length(data) AS bytes FROM files WHERE key = 'seating_chart'").first();
+  const st = stores.results
+    .filter((s) => !s.is_staff)
+    .map((s) => {
+      const v = surveyByStore.get(s.id);
+      const locked = !v && s.survey_lock_until && s.survey_lock_until > now;
+      return {
+        ...s,
+        members: members.get(s.id) || 0,
+        checked: checked.get(s.id) || 0,
+        survey_at: v ? v.submitted_at : null,
+        survey_by: v ? nameById.get(v.attendee_id) : null,
+        lock_name: locked ? nameById.get(s.survey_lock_by) || null : null,
+      };
+    })
+    .sort((p, q) => p.name.localeCompare(q.name, 'zh-TW'));
   return json({
     ok: true,
+    rev,
     env: env.ENV_NAME || 'dev',
     seating_chart: chart || null,
     now,

@@ -130,7 +130,7 @@
     clearInterval(pollTimer);
     pollTimer = setInterval(() => {
       if (document.visibilityState === 'visible' && $('surveyView').hidden && !window.BS.coupon.isOpen()) load();
-    }, 15000);
+    }, 60000);
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && data && $('surveyView').hidden) load();

@@ -18,7 +18,7 @@
     if (step === 'stepCoupon') {
       pollTimer = setInterval(() => {
         if (document.visibilityState === 'visible' && !window.BS.coupon.isOpen()) load();
-      }, 10000);
+      }, 30000);
     }
   }
 
